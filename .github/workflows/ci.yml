@@ -31,6 +31,8 @@ jobs:
           enable-cache: "false"
 
       - name: Sync and test
+        env:
+          UV_DEFAULT_INDEX: https://pypi.flatt.tech/simple/
         run: |
           set -euo pipefail
           uv sync --frozen
@@ -93,8 +95,9 @@ jobs:
         run: zizmor .github/workflows
 
       - name: opengrep
+        # Skip the 7-day cooldown check: Takumi Guard blocks known malicious packages, and contest builds may use newly published packages.
         # Exclude the mutable tag rule: actions.lock pins each commit and runners execute those pinned commits.
-        run: opengrep scan --config auto --error --quiet --exclude-rule yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag .
+        run: opengrep scan --config auto --error --quiet --exclude-rule package_managers.uv.uv-missing-dependency-cooldown.uv-missing-dependency-cooldown --exclude-rule yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag .
 
       - name: trivy
         run: trivy fs --exit-code 1 --severity HIGH,CRITICAL --scanners vuln,secret,misconfig --no-progress .

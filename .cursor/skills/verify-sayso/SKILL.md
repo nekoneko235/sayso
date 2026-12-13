@@ -13,7 +13,7 @@ Verify `sayso` by running its real CLI entry point inside an isolated PTY and di
 
 ```bash
 REPO_ROOT="$(git rev-parse --show-toplevel)"
-env -u PYTHONPATH uv sync --frozen
+env -u PYTHONPATH UV_DEFAULT_INDEX=https://pypi.flatt.tech/simple/ uv sync --frozen
 
 RUN_ID="$(date +%Y%m%d-%H%M%S)"
 RUN_ROOT="/tmp/sayso-verify-$RUN_ID"

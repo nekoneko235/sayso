@@ -28,8 +28,9 @@ pre-commit:
       run: mise exec -- gh-actions-lock --verify-local
     opengrep:
       glob: "*.py"
+      # Skip the 7-day cooldown check: Takumi Guard blocks known malicious packages, and contest builds may use newly published packages.
       # Exclude the mutable tag rule: actions.lock pins each commit and runners execute those pinned commits.
-      run: mise exec -- opengrep scan --config auto --error --quiet --exclude-rule yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag .
+      run: mise exec -- opengrep scan --config auto --error --quiet --exclude-rule package_managers.uv.uv-missing-dependency-cooldown.uv-missing-dependency-cooldown --exclude-rule yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag .
 
 pre-push:
   commands:

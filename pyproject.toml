@@ -27,6 +27,10 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/sayso"]
 
+[[tool.uv.index]]
+url = "https://pypi.flatt.tech/simple/"
+default = true
+
 [dependency-groups]
 dev = ["pytest", "pytest-asyncio", "ruff", "ty"]
 

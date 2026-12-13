@@ -226,7 +226,7 @@ def _write_stereo_m4a(path: Path) -> None:
     bytes_per_frame = frame_samples * 4
     with av.open(str(path), mode="w") as container:
         stream = container.add_stream("aac", rate=rate)
-        stream.cctx.layout = "stereo"
+        stream.layout = "stereo"
         for offset in range(0, len(raw), bytes_per_frame):
             frame = av.AudioFrame(format="s16", layout="stereo", samples=frame_samples)
             frame.sample_rate = rate
@@ -240,9 +240,9 @@ def _write_stereo_m4a(path: Path) -> None:
 def _write_video_only(path: Path) -> None:
     with av.open(str(path), mode="w") as container:
         stream = container.add_stream("mpeg4", rate=1)
-        stream.cctx.width = 16
-        stream.cctx.height = 16
-        stream.cctx.pix_fmt = "yuv420p"
+        stream.width = 16
+        stream.height = 16
+        stream.pix_fmt = "yuv420p"
         frame = av.VideoFrame(16, 16, "yuv420p")
         for packet in stream.encode(frame):
             container.mux(packet)
