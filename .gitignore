@@ -1,0 +1,27 @@
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Linters / Caches
+.rumdl_cache/
+.ruff_cache/
+.pytest_cache/
+.ty_cache/
+.mypy_cache/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Local CLI state / SQLite checkpoints
+.sayso/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+
+# OS / Logs
+*.log
+.DS_Store

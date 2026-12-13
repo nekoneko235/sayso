@@ -1,0 +1,115 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.12.5"
+          python-version: "3.13"
+          # Disable cache so the job permissions can stay contents: read.
+          enable-cache: "false"
+
+      - name: Sync and test
+        run: |
+          set -euo pipefail
+          uv sync --frozen
+          uv run ruff check
+          uv run ruff format --check
+          uv run ty check
+          uv run pytest
+
+  docs:
+    name: Docs and scripts
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install rumdl and actionlint
+        uses: jdx/mise-action@v5.5.0
+        with:
+          cache: "false"
+          install_args: rumdl actionlint
+
+      - name: rumdl
+        run: rumdl check --disable MD013 .
+
+      - name: actionlint
+        run: actionlint
+
+      - name: shellcheck
+        run: |
+          set -euo pipefail
+          shopt -s globstar nullglob
+          files=(**/*.sh)
+          if ((${#files[@]} > 0)); then
+            shellcheck "${files[@]}"
+          fi
+
+  security:
+    name: Security
+    runs-on: ubuntu-slim
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install security tools
+        uses: jdx/mise-action@v5.5.0
+        with:
+          cache: "false"
+          install_args: betterleaks zizmor opengrep trivy
+
+      - name: betterleaks
+        run: betterleaks git --redact --no-banner .
+
+      - name: zizmor
+        run: zizmor .github/workflows
+
+      - name: opengrep
+        # Exclude the mutable tag rule: actions.lock pins each commit and runners execute those pinned commits.
+        run: opengrep scan --config auto --error --quiet --exclude-rule yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag .
+
+      - name: trivy
+        run: trivy fs --exit-code 1 --severity HIGH,CRITICAL --scanners vuln,secret,misconfig --no-progress .
+
+  actions-lock:
+    name: Actions lock
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify actions.lock
+        uses: github/gh-actions-lock@verify/v0.5.1

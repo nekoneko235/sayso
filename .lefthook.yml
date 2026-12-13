@@ -1,0 +1,37 @@
+min_version: 2.2.2
+
+pre-commit:
+  parallel: true
+  commands:
+    betterleaks:
+      run: mise exec -- betterleaks git --staged --redact --no-banner
+    ruff-check:
+      glob: "*.py"
+      run: uv run ruff check {staged_files}
+    ruff-format:
+      glob: "*.py"
+      run: uv run ruff format --check {staged_files}
+    ty:
+      glob: "*.py"
+      run: uv run ty check
+    rumdl:
+      glob: "*.md"
+      run: mise exec -- rumdl check --disable MD013 {staged_files}
+    shellcheck:
+      glob: "*.sh"
+      run: mise exec -- shellcheck {staged_files}
+    zizmor:
+      glob: ".github/workflows/*.{yml,yaml}"
+      run: mise exec -- zizmor .github/workflows
+    actions-lock:
+      glob: ".github/workflows/*"
+      run: mise exec -- gh-actions-lock --verify-local
+    opengrep:
+      glob: "*.py"
+      # Exclude the mutable tag rule: actions.lock pins each commit and runners execute those pinned commits.
+      run: mise exec -- opengrep scan --config auto --error --quiet --exclude-rule yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag .
+
+pre-push:
+  commands:
+    trivy:
+      run: mise exec -- trivy fs --exit-code 1 --severity HIGH,CRITICAL --scanners vuln,secret,misconfig --no-progress .

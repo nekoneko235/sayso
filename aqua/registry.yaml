@@ -1,0 +1,43 @@
+# The recipe bundled with mise 2026.11.9 still looks for opengrep_manylinux_x86 on linux/amd64.
+# Release assets for v2.0.0 and later use opengrep_linux_x86.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/aquaproj/aqua/main/json-schema/registry.json
+packages:
+  - type: github_release
+    repo_owner: opengrep
+    repo_name: opengrep
+    description: Static code analysis engine to find security issues in code
+    version_constraint: "false"
+    version_overrides:
+      - version_constraint: semver(">= 2.0.0")
+        asset: opengrep_{{.OS}}_x86
+        format: raw
+        replacements:
+          darwin: osx
+        overrides:
+          - goos: linux
+            goarch: arm64
+            asset: opengrep_{{.OS}}_{{.Arch}}
+            replacements:
+              arm64: aarch64
+          - goos: darwin
+            goarch: arm64
+            asset: opengrep_{{.OS}}_{{.Arch}}
+          - goos: windows
+            asset: opengrep_{{.OS}}_x86.zip
+            format: zip
+        supported_envs:
+          - linux
+          - darwin
+          - windows/amd64
+        cosign:
+          opts:
+            - --certificate
+            - https://github.com/opengrep/opengrep/releases/download/{{.Version}}/{{.Asset}}.cert
+            - --signature
+            - https://github.com/opengrep/opengrep/releases/download/{{.Version}}/{{.Asset}}.sig
+            - --certificate-identity-regexp
+            - https://github.com/opengrep/opengrep.+
+            - --certificate-oidc-issuer
+            - https://token.actions.githubusercontent.com
+            - --certificate-github-workflow-repository
+            - opengrep/opengrep
