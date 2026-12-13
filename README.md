@@ -1,22 +1,20 @@
 # sayso
 
-`sayso` は、AmiVoice で起こした文字を、人が確認してから確定する CLI である。信頼度が閾値未満の区間だけを確認画面に出し、確定したテキストを表示する。確定したテキストと、音声のハッシュ、トークンの来歴は、voice lock という JSON に保存する。採用した用語はローカル辞書に残る。
+`sayso` は、AmiVoice API の認識結果から信頼度が閾値未満の区間だけを人が確認・確定する CLI です。確定結果と音声 SHA-256 を含むロックファイル（`*.sayso.lock.json`）を生成し、修正した語句は次回の `profileWords` 用にローカル辞書へ保存します。
 
 ## インストール
 
-Python 3.13 以上と [uv](https://docs.astral.sh/uv/) が要る。`.wav`、`.mp3`、`.ogg`、`.flac` はそのまま AmiVoice に送る。`.m4a` などそれ以外は、同梱の PyAV が 16 kHz のモノラル WAV に変換する。ffmpeg を別途入れる必要はない。
+Python 3.13 以上と [uv](https://docs.astral.sh/uv/) が必要です（`ffmpeg` は PyAV 同梱のため不要）。
 
 ```bash
 uv tool install git+https://github.com/nekoneko235/sayso
 ```
 
-手元のクローンから入れるときは `uv tool install .` を使う。
+手元のクローンから入れる場合は `uv tool install .` を実行します。
 
 ## 使い方
 
-`AMIVOICE_API_KEY` を環境変数か `.env` に置く。`sayso` は、カレントディレクトリからリポジトリのルートまで `.env` を読み、未設定のキーだけを補う。続いて `~/.config/sayso/.env` も同じように読む。端末で `transcribe` か `lock` を実行したときにキーが空なら、その場で入力を求め、保存してよいかを尋ねる。了承すれば `~/.config/sayso/.env` に書く。標準入力が端末でないとき、または `--no-input` のときは尋ねずに終了する。
-
-`--context` に UTF-8 のテキストを渡すと、認識の前に技術用語をそのファイルからローカルで抽出する。同じファイルなら、抽出される用語は同じである。抽出した用語と `--term` は、ローカル辞書に読みがあればそれを使い、無ければ規則でカタカナにする。
+`AMIVOICE_API_KEY` を環境変数または `.env`（作業ディレクトリ〜リポジトリルート、または `~/.config/sayso/.env`）に設定します。対話端末で未設定の場合は入力を求め、希望すれば `~/.config/sayso/.env` に保存します。
 
 ```bash
 export AMIVOICE_API_KEY="..."
@@ -28,43 +26,44 @@ sayso resume
 sayso status
 ```
 
-16 MiB を超えるファイルは、AmiVoice の Async HTTP v2 で認識する。上限は 2 GiB である。
+- **入力形式**: `.wav`・`.mp3`・`.ogg`・`.flac` はそのまま送信し、`.m4a` などそれ以外の形式は 16 kHz モノラル WAV に変換します。
+- **通信切替**: 16 MiB 以下は同期 HTTP、16 MiB 超（最大 2 GiB）は Async HTTP v2 を使います。
+- **事前用語**: `--context`（UTF-8 ファイルから抽出）と `--term` にローカル辞書を合わせ、認識前の `profileWords` を組み立てます。
 
-## 確認画面
+## 確認画面の操作
 
-確認が必要な区間があると、上下 2 ペインの画面が開く。上は全文で、いま見ている区間を示す。下はその区間の信頼度、読み、候補である。
+閾値未満の区間があると上下 2 ペイン（上: 全文、下: 信頼度・読み・候補）の確認画面が開きます。
 
-画面下には、次の 5 つだけが出る。
-
-`k: そのまま | e: 編集 | Tab: 次 | Ctrl+S: 完了 | ?: 詳細`
-
-`k` は認識どおり確定する。`e` はその区間だけ書き換える。候補があるときは `1` から `5` で選ぶ。`Tab` は次の区間へ移る。`Ctrl+S` で確定する。`?` は残りの操作を出し、`?` か `Esc` で閉じる。
-
-`E` は、確定前に全文を直す操作である。`?` の一覧から使う。押すと、いま画面に出ている全文が入った入力欄が開く。`Enter` で上のペインへ反映し、`Esc` で取り消す。空の全文は反映せず、入力欄に留まる。反映したあとで区間を個別に変えると、全文の編集は消える。区間を見終わったあとも、`E` で全文を直してから `Ctrl+S` で確定できる。
+| キー | 操作 | 補足 |
+| :--- | :--- | :--- |
+| `k` | そのまま確定 | 認識結果の表記で確定して次へ進む |
+| `e` | 区間を編集 | 対象区間を書き換える（辞書登録の選択可） |
+| `1`–`5` | 候補を選択 | ローカル辞書・事前用語の近似候補から選ぶ |
+| `Tab` | 次の区間 | 未確認・確認済み区間を順に移動する |
+| `E` | 全文を編集 | 確定前に全文を修正する（`?` の詳細一覧に記載） |
+| `Ctrl+S` | 完了 | 確認内容を確定して終了する |
+| `?` | 詳細ヘルプ | その他の操作を表示する（`?` または `Esc` で閉じる） |
 
 ## コマンド
 
-`sayso transcribe <audio>` は文字起こし、閾値未満の区間があれば確認に入る。確定したテキストを表示し、voice lock を `SAYSO_STATE_DIR/locks/` に保存する。`-o` / `--out` はそのテキストをファイルに書く。`--lock` は音声の隣にもロックファイルを書く。`--lock-out` はロックファイルのパスを指定する。確認が必要なのに `--no-input` のときは、再開用のスレッド ID を出して終了コード 2 で戻る。
+| コマンド | 概要 | 主なオプション・挙動 |
+| :--- | :--- | :--- |
+| `sayso transcribe <audio>` | 文字起こしと確認を行い、確定テキストを出力 | `-o` でファイル出力、`--lock` / `--lock-out` で明示保存、`--no-input` で終了コード `2` 中断 |
+| `sayso lock <audio>` | 文字起こしと確認を行い、ロックファイルを生成 | `--out` 省略時は音声の隣へ保存（`SAYSO_STATE_DIR/locks/` にも記録） |
+| `sayso resume [thread_id]` | SQLite に保存した中断セッションを再開 | `thread_id` 省略時は中断が 1 件のみなら自動選択。`-o` / `--lock` / `--lock-out` 対応 |
+| `sayso verify [lock]` | 音声 SHA-256 と未解決トークンを検証 | 省略時は `sayso.lock.json` → 最新ロックを探索。`--strict`（保留を失敗扱い）・`--json` 対応 |
+| `sayso terms <subcmd>` | ローカル辞書（`list\|add\|remove\|clear`）を管理 | `add` は `--spoken` 省略時に規則で読みを生成 |
+| `sayso status` | API キー有無・閾値・保存先の 5 行を表示 | キーの値自体は出力しない |
 
-`sayso lock <audio>` は同じ確認を行い、ロックファイルを音声の隣か `--out` と、`SAYSO_STATE_DIR/locks/` の両方に書く。
-
-`sayso resume [thread_id]` は中断した確認を再開する。`thread_id` を省いたとき、中断が 1 件ならそれを再開する。`transcribe` から中断したときは確定テキストを表示し、`lock` から中断したときはロックファイルを書いて要約する。
-
-`sayso verify [lock]` は、音声の SHA-256 と未解決の低信頼トークンを調べる。`--strict` と `--json` がある。パスを省くと、カレントディレクトリの `sayso.lock.json`、次にそこにある最新の `*.sayso.lock.json`、次に `SAYSO_STATE_DIR/locks/` の最新ファイルを使う。
-
-`sayso terms <list|add|remove|clear>` は、次回の認識に渡すローカル辞書を管理する。
-
-`sayso status` は、API キーの有無、閾値、保存先を 5 行で示す。行は `AMIVOICE_API_KEY`、`CONFIDENCE_THRESHOLD`、`STATE_DIR`、`LOCKS_DIR`、`CHECKPOINT_DB` である。キーの値そのものは出さない。
-
-`transcribe` と `lock` のヘルプでは、`--out`、`--context`、`--term`、`--threshold` を手前に置く。`--mode`、`--engine`、`--thread-id`、`--no-input` と、`transcribe` だけの `--lock`、`--lock-out` は「詳細オプション」にまとめる。
+各コマンドの詳細オプション（`--mode`、`--engine`、`--threshold`、`--thread-id` 等）は `sayso <command> --help` で確認できます。
 
 ## 環境変数
 
-| 変数 | 必須 | 既定と役割 |
-| --- | --- | --- |
+| 変数 | 必須 | 既定値と役割 |
+| :--- | :--- | :--- |
 | `AMIVOICE_API_KEY` | はい | AmiVoice API の認証キー |
-| `CONFIDENCE_THRESHOLD` | いいえ | この値未満の区間を確認画面に出す。既定は `0.65` |
-| `SAYSO_STATE_DIR` | いいえ | チェックポイント、辞書、ロックの保存先。未設定なら `$XDG_DATA_HOME/sayso`、それも無ければ `~/.local/share/sayso` |
+| `CONFIDENCE_THRESHOLD` | いいえ | 確認対象にする信頼度のしきい値（既定: `0.65`） |
+| `SAYSO_STATE_DIR` | いいえ | `checkpoints.sqlite`、`dictionary.json`、`locks/` の保存先（既定: `$XDG_DATA_HOME/sayso` または `~/.local/share/sayso`） |
 
 ## 開発
 
@@ -78,10 +77,10 @@ uv run pytest
 
 ```text
 src/sayso/
-├── cli/         # 対話 CLI と確認画面
-├── stt/         # AmiVoice への送信とトークン解析
-├── agent/       # 確認の状態遷移と用語の照合
-├── lock/        # ロックファイルと音声ハッシュの検証
-├── store/       # チェックポイントとローカル辞書
-└── settings.py  # 設定と .env の読み込み
+├── cli/         # 対話 CLI と 2 ペイン確認画面
+├── stt/         # AmiVoice API クライアントと音声変換・トークン解析
+├── agent/       # LangGraph 確認グラフと用語照合
+├── lock/        # ロックファイル生成と SHA-256 検証
+├── store/       # SQLite チェックポイントとローカル辞書
+└── settings.py  # 設定と .env 読み込み
 ```
